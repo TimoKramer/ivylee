@@ -125,8 +125,8 @@
 ;; no-clock-stamp shape.
 
 (defmethod handle :ui/open-menu
-  [db [_ {:keys [id x y]}] _]
-  (assoc db :menu-id id :menu-pos {:x x :y y}))
+  [db [_ {:keys [id] :as payload}] _]
+  (assoc db :menu-id id :menu-pos (select-keys payload [:x :y :vw :vh])))
 
 
 (defmethod handle :ui/close-menu

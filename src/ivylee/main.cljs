@@ -107,6 +107,15 @@
     x))
 
 
+(defn- open-menu!
+  "Opens the task menu at (x, y), passing the viewport size along so
+  ivylee.views/task-menu can flip it away from the nearer screen edge."
+  [system id x y]
+  (app/dispatch! system [:ui/open-menu {:id id :x x :y y
+                                        :vw js/window.innerWidth
+                                        :vh js/window.innerHeight}]))
+
+
 (defn- execute-actions!
   [system dom-event actions]
   (doseq [[action & args] actions
@@ -139,7 +148,7 @@
       :action/long-press-start
       (let [[id x y] args]
         (reset! long-press-timeout
-                (js/setTimeout #(app/dispatch! system [:ui/open-menu {:id id :x x :y y}])
+                (js/setTimeout #(open-menu! system id x y)
                                long-press-ms)))
 
       :action/long-press-cancel
@@ -147,7 +156,7 @@
 
       :action/open-menu
       (let [[id x y] args]
-        (app/dispatch! system [:ui/open-menu {:id id :x x :y y}]))
+        (open-menu! system id x y))
 
       :action/undo-delete
       (let [[id] args]

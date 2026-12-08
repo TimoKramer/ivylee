@@ -35,10 +35,13 @@
   "Edit / Move to <label> / Delete, positioned at `pos`. Rendered at
   app-view's top level rather than inside the row — .collapse's
   `isolation: isolate` would trap a nested menu's z-index behind the
-  dismiss backdrop even though it's :fixed."
-  [id moves pos]
+  dismiss backdrop even though it's :fixed. Opens up and/or leftward from
+  `pos` when it lies in the lower/right half of the viewport (:vw/:vh), so
+  a menu on a low row isn't cut off by the screen edge."
+  [id moves {:keys [x y vw vh]}]
   [:ul.menu.menu-sm.bg-base-100.rounded-box.shadow-sm.w-36.fixed.z-50
-   {:style {:left (:x pos) :top (:y pos)}}
+   {:style (merge (if (and vw (> x (/ vw 2))) {:right (- vw x)} {:left x})
+                  (if (and vh (> y (/ vh 2))) {:bottom (- vh y)} {:top y}))}
    [:li [:a {:on {:click [[:action/dispatch [:ui/edit-task {:id id}]]
                            [:action/dispatch [:ui/close-menu]]]}}
      "Edit"]]
