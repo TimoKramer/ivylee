@@ -23,8 +23,15 @@ const SHELL = [
   "icon-maskable-512.png",
 ];
 
+// cache: "reload" bypasses the browser's HTTP cache — GitHub Pages serves the
+// shell with max-age=600, so a plain fetch here could precache the previous
+// deploy's main.js under this deploy's cache name.
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
+  event.waitUntil(
+    caches.open(CACHE).then((cache) =>
+      cache.addAll(SHELL.map((url) => new Request(url, { cache: "reload" })))
+    )
+  );
 });
 
 self.addEventListener("activate", (event) => {

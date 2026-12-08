@@ -188,10 +188,12 @@
       (some-> (js/document.getElementById "settings-dialog") .close)
 
       :action/reload-for-update
-      ;; window regains control (see register-service-worker!'s
-      ;; controllerchange listener) once the waiting worker skips ahead;
-      ;; that listener does the actual reload.
-      (some-> (.. js/navigator -serviceWorker -controller) (.postMessage "SKIP_WAITING")))))
+      ;; The message goes to the *waiting* worker — the controller is the
+      ;; old, already-active one, for which skipWaiting is a no-op. Once the
+      ;; waiting worker takes over, register-service-worker!'s
+      ;; controllerchange listener does the actual reload.
+      (-> (.getRegistration (.. js/navigator -serviceWorker))
+          (.then #(some-> % .-waiting (.postMessage "SKIP_WAITING")))))))
 
 
 (defn- register-service-worker!
@@ -210,6 +212,11 @@
     ;; served, root or subpath, without needing to know which in advance.
     (-> (.register (.. js/navigator -serviceWorker) "./sw.js")
         (.then (fn [registration]
+                 ;; A worker already waiting from an earlier visit won't fire
+                 ;; updatefound again, so offer the update straight away.
+                 (when (and (.-waiting registration)
+                            (.. js/navigator -serviceWorker -controller))
+                   (app/dispatch! system [:sw/update-available]))
                  (.addEventListener registration "updatefound"
                                     (fn []
                                       (let [installing (.-installing registration)]
