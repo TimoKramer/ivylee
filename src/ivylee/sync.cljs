@@ -44,7 +44,12 @@
   write back conditioned on that same revision — the store's ETag If-Match
   closes the window between the read and the write. Yields the merged doc,
   ::conflict if the revision moved in between (the caller retries from a
-  fresh read), or the underlying error."
+  fresh read), or the underlying error.
+
+  A doc written before konserve recorded revisions reads with a nil
+  revision, which konserve refuses as :expected-revision. That one write
+  goes out unconditionally instead — it mints the revision, so every later
+  reconcile is fenced again."
   [remote-store local-doc]
   (go
     (let [read-result (<! (k/get remote-store remote-doc-key nil
@@ -53,8 +58,11 @@
         read-result
         (let [[remote-doc rev] read-result
               merged           (crdt/merge-docs remote-doc local-doc)
-              write-result     (<! (k/assoc remote-store remote-doc-key merged
-                                            {:sync? false :expected-revision rev}))]
+              write-opts       (cond-> {:sync? false}
+                                 (some? rev) (assoc :expected-revision rev))
+              write-result     (try
+                                 (<! (k/assoc remote-store remote-doc-key merged write-opts))
+                                 (catch :default e e))]
           (cond
             (and (instance? js/Error write-result) (revision-mismatch? write-result))
             ::conflict
